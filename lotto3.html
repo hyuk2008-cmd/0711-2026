@@ -186,6 +186,117 @@
     color: #8f92a8;
     line-height: 1.6;
   }
+
+  /* 사주 챗봇 */
+  .saju-card {
+    background: rgba(255,255,255,0.05);
+    border: 1px solid rgba(255,255,255,0.1);
+    border-radius: 16px;
+    padding: 20px 16px;
+    text-align: left;
+    margin-bottom: 24px;
+  }
+  .saju-card h2 { font-size: 15px; margin: 0 0 2px; font-weight: 600; }
+  .saju-card .sub { font-size: 12px; color: #8f92a8; margin: 0 0 14px; }
+  .saju-form {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 10px;
+    align-items: center;
+    margin-bottom: 14px;
+  }
+  .saju-form input[type=date],
+  .saju-form input[type=time],
+  .saju-form select {
+    background: #14151f;
+    border: 1px solid rgba(255,255,255,0.2);
+    border-radius: 8px;
+    color: #f4f4f8;
+    padding: 8px 10px;
+    font-size: 14px;
+    font-family: inherit;
+    color-scheme: dark;
+  }
+  .saju-form .unknown {
+    display: flex;
+    align-items: center;
+    gap: 4px;
+    font-size: 12px;
+    color: #b8bacb;
+  }
+  .saju-form button, .chat-input-row button {
+    padding: 9px 18px;
+    font-size: 14px;
+    box-shadow: none;
+  }
+  .chat {
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+  }
+  .msg {
+    max-width: 85%;
+    padding: 10px 14px;
+    border-radius: 14px;
+    font-size: 14px;
+    line-height: 1.55;
+    white-space: pre-wrap;
+    word-break: break-word;
+  }
+  .msg.user {
+    align-self: flex-end;
+    background: #3a3f66;
+    border-bottom-right-radius: 4px;
+  }
+  .msg.bot {
+    align-self: flex-start;
+    background: #14151f;
+    border: 1px solid rgba(255,255,255,0.12);
+    border-bottom-left-radius: 4px;
+  }
+  .msg.bot.thinking { color: #8f92a8; font-style: italic; }
+  .msg.bot.error { border-color: rgba(255,114,114,0.5); color: #ffb0b0; }
+  .msg .rec-balls {
+    display: flex;
+    gap: 8px;
+    margin-top: 10px;
+    flex-wrap: wrap;
+  }
+  .msg .rec-ball {
+    width: 38px; height: 38px;
+    border-radius: 50%;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-weight: bold;
+    font-size: 15px;
+    color: #1a1c2c;
+    box-shadow: inset 0 -3px 5px rgba(0,0,0,0.25);
+  }
+  .msg .apply-btn {
+    margin-top: 10px;
+    padding: 7px 14px;
+    font-size: 13px;
+    background: #14212b;
+    color: #ffd166;
+    border: 1px solid #ffd166;
+    box-shadow: none;
+  }
+  .chat-input-row {
+    display: flex;
+    gap: 8px;
+    margin-top: 12px;
+  }
+  .chat-input-row input {
+    flex: 1;
+    background: #14151f;
+    border: 1px solid rgba(255,255,255,0.2);
+    border-radius: 999px;
+    color: #f4f4f8;
+    padding: 9px 16px;
+    font-size: 14px;
+    font-family: inherit;
+  }
 </style>
 </head>
 <body>
@@ -208,6 +319,31 @@
         <div class="slider-ticks"><span>완전 무작위</span><span>빈도 비례</span><span>핫넘버 집중</span></div>
       </div>
       <button id="drawBtn">번호 추첨하기</button>
+    </div>
+
+    <div class="saju-card">
+      <h2>🔮 사주 번호 추천 챗봇</h2>
+      <p class="sub">생년월일시를 입력하면 사주를 분석해 어울리는 번호 6개를 추천합니다 · 배포된 사이트에서만 작동합니다</p>
+      <div class="saju-form">
+        <input type="date" id="birthDate" aria-label="생년월일">
+        <input type="time" id="birthTime" aria-label="태어난 시간" value="12:00">
+        <label class="unknown"><input type="checkbox" id="timeUnknown"> 시간 모름</label>
+        <select id="calType" aria-label="양력/음력">
+          <option value="양력">양력</option>
+          <option value="음력">음력</option>
+        </select>
+        <select id="gender" aria-label="성별">
+          <option value="">성별 선택 안함</option>
+          <option value="남성">남성</option>
+          <option value="여성">여성</option>
+        </select>
+        <button id="sajuBtn">사주 분석 받기</button>
+      </div>
+      <div class="chat" id="chatLog"></div>
+      <div class="chat-input-row" id="chatInputRow" style="display:none;">
+        <input type="text" id="chatInput" placeholder="추가로 궁금한 점을 물어보세요" maxlength="500">
+        <button id="chatSend">전송</button>
+      </div>
     </div>
 
     <div class="chart-card">
@@ -416,6 +552,114 @@ async function draw() {
 }
 
 btn.addEventListener('click', draw);
+
+// ── 사주 챗봇 ──
+const chatLog = document.getElementById('chatLog');
+const chatInputRow = document.getElementById('chatInputRow');
+const chatInput = document.getElementById('chatInput');
+const chatSend = document.getElementById('chatSend');
+const sajuBtn = document.getElementById('sajuBtn');
+const timeUnknown = document.getElementById('timeUnknown');
+const birthTime = document.getElementById('birthTime');
+const history = []; // {role, content} — 서버로 보내는 대화 이력
+
+timeUnknown.addEventListener('change', () => {
+  birthTime.disabled = timeUnknown.checked;
+});
+
+function addMsg(role, text, cls = '') {
+  const div = document.createElement('div');
+  div.className = `msg ${role}${cls ? ' ' + cls : ''}`;
+  div.textContent = text;
+  chatLog.appendChild(div);
+  div.scrollIntoView({ block: 'nearest' });
+  return div;
+}
+
+function showRecommended(nums) {
+  const main = [...nums].sort((a, b) => a - b);
+  ballsEl.innerHTML = '';
+  main.forEach((n, i) => {
+    const b = document.createElement('div');
+    b.className = 'ball ' + colorClass(n);
+    b.textContent = n;
+    b.style.animationDelay = (i * 0.12) + 's';
+    const c = document.createElement('span');
+    c.className = 'cnt';
+    c.textContent = COUNTS[n - 1] + '회';
+    b.appendChild(c);
+    ballsEl.appendChild(b);
+  });
+  bonusLabelEl.textContent = '🔮 사주 추천 번호';
+  highlightChart(main);
+  ballsEl.scrollIntoView({ behavior: 'smooth', block: 'center' });
+}
+
+function attachRecommendation(msgEl, nums) {
+  const row = document.createElement('div');
+  row.className = 'rec-balls';
+  [...nums].sort((a, b) => a - b).forEach(n => {
+    const ball = document.createElement('span');
+    ball.className = 'rec-ball ' + colorClass(n);
+    ball.textContent = n;
+    row.appendChild(ball);
+  });
+  msgEl.appendChild(row);
+  const apply = document.createElement('button');
+  apply.className = 'apply-btn';
+  apply.textContent = '이 번호 크게 보기';
+  apply.addEventListener('click', () => showRecommended(nums));
+  msgEl.appendChild(apply);
+}
+
+async function sendChat(userText) {
+  addMsg('user', userText);
+  history.push({ role: 'user', content: userText });
+  sajuBtn.disabled = true;
+  chatSend.disabled = true;
+  const thinking = addMsg('bot', '사주를 살펴보는 중…', 'thinking');
+  try {
+    const r = await fetch('/api/saju', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ messages: history }),
+    });
+    const data = await r.json().catch(() => ({}));
+    thinking.remove();
+    if (!r.ok) {
+      addMsg('bot', data.error || '요청에 실패했습니다. 잠시 후 다시 시도해 주세요.', 'error');
+      return;
+    }
+    const msgEl = addMsg('bot', data.reply || '…');
+    history.push({ role: 'assistant', content: JSON.stringify({ reply: data.reply, numbers: data.numbers }) });
+    if (data.numbers) attachRecommendation(msgEl, data.numbers);
+    chatInputRow.style.display = 'flex';
+  } catch {
+    thinking.remove();
+    addMsg('bot', '서버에 연결할 수 없습니다. 이 기능은 Vercel에 배포된 사이트에서 작동합니다.', 'error');
+  } finally {
+    sajuBtn.disabled = false;
+    chatSend.disabled = false;
+  }
+}
+
+sajuBtn.addEventListener('click', () => {
+  const date = document.getElementById('birthDate').value;
+  if (!date) { addMsg('bot', '생년월일을 먼저 입력해 주세요 🙂', 'error'); return; }
+  const time = timeUnknown.checked ? '모름' : (birthTime.value || '모름');
+  const cal = document.getElementById('calType').value;
+  const gender = document.getElementById('gender').value || '밝히지 않음';
+  sendChat(`제 사주를 분석하고 어울리는 로또 번호 6개를 추천해 주세요.\n생년월일: ${date} (${cal})\n태어난 시간: ${time}\n성별: ${gender}`);
+});
+
+function sendFollowUp() {
+  const text = chatInput.value.trim();
+  if (!text) return;
+  chatInput.value = '';
+  sendChat(text);
+}
+chatSend.addEventListener('click', sendFollowUp);
+chatInput.addEventListener('keydown', e => { if (e.key === 'Enter') sendFollowUp(); });
 </script>
 </body>
 </html>
