@@ -1,0 +1,421 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>통계 기반 로또 추첨기</title>
+<style>
+  * { box-sizing: border-box; }
+  body {
+    margin: 0;
+    min-height: 100vh;
+    display: flex;
+    justify-content: center;
+    background: radial-gradient(circle at 50% 0%, #2d3250, #1a1c2c);
+    font-family: "Segoe UI", "Malgun Gothic", sans-serif;
+    color: #f4f4f8;
+    padding: 32px 16px;
+  }
+  .container {
+    width: 100%;
+    max-width: 720px;
+    text-align: center;
+  }
+  h1 { margin: 0 0 6px; font-size: 26px; }
+  h1 span { color: #ffd166; }
+  .meta {
+    color: #b8bacb;
+    font-size: 13px;
+    margin: 0 0 4px;
+  }
+  .meta b { color: #e8e9f0; }
+  .hot-row {
+    display: flex;
+    justify-content: center;
+    align-items: center;
+    gap: 8px;
+    margin: 16px 0 24px;
+    flex-wrap: wrap;
+  }
+  .hot-row .label { font-size: 13px; color: #b8bacb; }
+  .chip {
+    width: 34px; height: 34px;
+    border-radius: 50%;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    font-weight: bold;
+    font-size: 14px;
+    color: #1a1c2c;
+    box-shadow: inset 0 -3px 5px rgba(0,0,0,0.25);
+  }
+  .chip-wrap small {
+    position: absolute;
+    bottom: -4px;
+    left: 50%;
+    transform: translateX(-50%);
+    font-size: 10px;
+    color: #8f92a8;
+    font-weight: normal;
+    white-space: nowrap;
+  }
+  .chip-wrap { position: relative; padding-bottom: 14px; }
+
+  .balls {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: center;
+    gap: 12px;
+    min-height: 80px;
+    align-items: center;
+    margin-bottom: 24px;
+  }
+  .plus { font-size: 24px; color: #b8bacb; font-weight: bold; }
+  .ball {
+    width: 60px; height: 60px;
+    border-radius: 50%;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 23px;
+    font-weight: bold;
+    color: #1a1c2c;
+    box-shadow: inset 0 -6px 10px rgba(0,0,0,0.25), 0 6px 14px rgba(0,0,0,0.35);
+    opacity: 0;
+    transform: scale(0.2) rotate(-30deg);
+    animation: pop 0.5s cubic-bezier(.34,1.56,.64,1) forwards;
+    position: relative;
+  }
+  .ball .cnt {
+    position: absolute;
+    bottom: -18px;
+    font-size: 11px;
+    color: #8f92a8;
+    font-weight: normal;
+  }
+  .ball.bonus { outline: 3px dashed rgba(255,255,255,0.5); outline-offset: 3px; }
+  @keyframes pop { to { opacity: 1; transform: scale(1) rotate(0); } }
+
+  .c1 { background: #fbc400; }
+  .c2 { background: #69c8f2; }
+  .c3 { background: #ff7272; }
+  .c4 { background: #aaaaaa; }
+  .c5 { background: #b0d840; }
+
+  .bonus-label { font-size: 12px; color: #b8bacb; height: 16px; margin-bottom: 16px; }
+
+  .controls {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 14px;
+    margin-bottom: 32px;
+  }
+  .slider-box {
+    background: rgba(255,255,255,0.05);
+    border: 1px solid rgba(255,255,255,0.1);
+    border-radius: 12px;
+    padding: 12px 20px;
+    width: 100%;
+    max-width: 440px;
+  }
+  .slider-box label {
+    display: flex;
+    justify-content: space-between;
+    font-size: 13px;
+    color: #b8bacb;
+    margin-bottom: 8px;
+  }
+  .slider-box label b { color: #ffd166; }
+  input[type=range] { width: 100%; accent-color: #ffd166; }
+  .slider-ticks {
+    display: flex;
+    justify-content: space-between;
+    font-size: 11px;
+    color: #8f92a8;
+    margin-top: 4px;
+  }
+  button {
+    background: linear-gradient(135deg, #ffd166, #ff9f45);
+    color: #241a00;
+    border: none;
+    padding: 14px 40px;
+    font-size: 17px;
+    font-weight: bold;
+    border-radius: 999px;
+    cursor: pointer;
+    box-shadow: 0 8px 20px rgba(255,159,69,0.35);
+    transition: transform 0.15s;
+  }
+  button:hover:not(:disabled) { transform: translateY(-2px); }
+  button:disabled { opacity: 0.6; cursor: not-allowed; }
+
+  /* 빈도 차트 */
+  .chart-card {
+    background: rgba(255,255,255,0.05);
+    border: 1px solid rgba(255,255,255,0.1);
+    border-radius: 16px;
+    padding: 20px 16px 10px;
+    text-align: left;
+  }
+  .chart-card h2 { font-size: 15px; margin: 0 0 2px; font-weight: 600; }
+  .chart-card .sub { font-size: 12px; color: #8f92a8; margin: 0 0 12px; }
+  .chart-scroll { overflow-x: auto; }
+  #chart { display: block; width: 100%; height: auto; }
+  .bar { cursor: pointer; }
+  .bar rect.data { transition: opacity 0.15s; }
+  .bar.dim rect.data { opacity: 0.25; }
+  .bar.picked rect.data { stroke: #fff; stroke-width: 1.5; }
+  .tooltip {
+    position: fixed;
+    background: #14151f;
+    border: 1px solid rgba(255,255,255,0.2);
+    border-radius: 8px;
+    padding: 6px 10px;
+    font-size: 12px;
+    pointer-events: none;
+    display: none;
+    z-index: 10;
+    white-space: nowrap;
+    box-shadow: 0 4px 14px rgba(0,0,0,0.5);
+  }
+  .tooltip b { color: #ffd166; }
+  .disclaimer {
+    margin-top: 20px;
+    font-size: 12px;
+    color: #8f92a8;
+    line-height: 1.6;
+  }
+</style>
+</head>
+<body>
+  <div class="container">
+    <h1>📊 통계 기반 <span>로또 추첨기</span></h1>
+    <p class="meta">최근 1년(<b>1180회</b> 2025-07-12 ~ <b>1231회</b> 2026-07-04, 52회 추첨) 실제 당첨번호 기준</p>
+    <p class="meta">자주 나온 번호일수록 뽑힐 확률이 높아집니다 · 출처: 동행복권 회차별 당첨번호</p>
+
+    <div class="hot-row" id="hotRow">
+      <span class="label">🔥 최근 1년 핫넘버</span>
+    </div>
+
+    <div class="balls" id="balls"></div>
+    <div class="bonus-label" id="bonusLabel"></div>
+
+    <div class="controls">
+      <div class="slider-box">
+        <label><span>통계 반영 강도</span><b id="alphaLabel">빈도 비례</b></label>
+        <input type="range" id="alpha" min="0" max="3" step="0.5" value="1">
+        <div class="slider-ticks"><span>완전 무작위</span><span>빈도 비례</span><span>핫넘버 집중</span></div>
+      </div>
+      <button id="drawBtn">번호 추첨하기</button>
+    </div>
+
+    <div class="chart-card">
+      <h2>번호별 출현 횟수 — 최근 52회</h2>
+      <p class="sub">막대에 마우스를 올리면 횟수가 표시됩니다 · 추첨 후 뽑힌 번호가 강조됩니다</p>
+      <div class="chart-scroll"><svg id="chart"></svg></div>
+    </div>
+
+    <p class="disclaimer">
+      ⚠️ 로또는 매 회차 독립적인 무작위 추첨입니다. 과거에 자주 나온 번호가 앞으로도 잘 나온다는
+      통계적 근거는 없으며, 이 추첨기는 재미로만 이용해 주세요.
+    </p>
+  </div>
+  <div class="tooltip" id="tooltip"></div>
+
+<script>
+// ── 실제 데이터: 1180회(2025-07-12) ~ 1231회(2026-07-04), 52회 추첨 본번호 기준 ──
+const COUNTS = [9,5,8,8,5,7,4,8,8,6,3,6,9,5,9,10,7,6,7,6,4,6,8,7,7,7,12,12,8,7,10,6,7,4,6,7,8,8,6,6,9,6,2,6,7];
+// COUNTS[i] = (i+1)번 번호의 출현 횟수, 합계 312 (= 52회 × 6개)
+
+const ballsEl = document.getElementById('balls');
+const bonusLabelEl = document.getElementById('bonusLabel');
+const btn = document.getElementById('drawBtn');
+const alphaInput = document.getElementById('alpha');
+const alphaLabel = document.getElementById('alphaLabel');
+const tooltip = document.getElementById('tooltip');
+
+function colorClass(n) {
+  if (n <= 10) return 'c1';
+  if (n <= 20) return 'c2';
+  if (n <= 30) return 'c3';
+  if (n <= 40) return 'c4';
+  return 'c5';
+}
+const COLOR_HEX = { c1:'#fbc400', c2:'#69c8f2', c3:'#ff7272', c4:'#aaaaaa', c5:'#b0d840' };
+
+// ── 핫넘버 칩 (상위 6개) ──
+const hotRow = document.getElementById('hotRow');
+[...COUNTS.keys()]
+  .sort((a, b) => COUNTS[b] - COUNTS[a])
+  .slice(0, 6)
+  .forEach(i => {
+    const wrap = document.createElement('span');
+    wrap.className = 'chip-wrap';
+    const chip = document.createElement('span');
+    chip.className = 'chip ' + colorClass(i + 1);
+    chip.textContent = i + 1;
+    const cnt = document.createElement('small');
+    cnt.textContent = COUNTS[i] + '회';
+    wrap.appendChild(chip);
+    wrap.appendChild(cnt);
+    hotRow.appendChild(wrap);
+  });
+
+// ── 가중치 추첨: weight = count^alpha, 비복원 추출 ──
+function weightedPick(exclude, alpha) {
+  let total = 0;
+  const weights = [];
+  for (let n = 1; n <= 45; n++) {
+    const w = exclude.has(n) ? 0 : Math.pow(COUNTS[n - 1], alpha);
+    weights.push(w);
+    total += w;
+  }
+  let r = Math.random() * total;
+  for (let n = 1; n <= 45; n++) {
+    r -= weights[n - 1];
+    if (r < 0) return n;
+  }
+  return 45; // 부동소수점 잔여 방어
+}
+
+function alphaText(a) {
+  if (a === 0) return '완전 무작위';
+  if (a < 1) return '약하게 반영';
+  if (a === 1) return '빈도 비례';
+  if (a < 2.5) return '강하게 반영';
+  return '핫넘버 집중';
+}
+alphaInput.addEventListener('input', () => {
+  alphaLabel.textContent = alphaText(parseFloat(alphaInput.value));
+});
+
+// ── 빈도 차트 (SVG) ──
+const W = 660, H = 180, PAD_L = 26, PAD_B = 22, PAD_T = 14;
+const chart = document.getElementById('chart');
+chart.setAttribute('viewBox', `0 0 ${W} ${H}`);
+const maxCnt = Math.max(...COUNTS);
+const bw = (W - PAD_L - 6) / 45;
+const barEls = [];
+
+(function buildChart() {
+  const ns = 'http://www.w3.org/2000/svg';
+  // y 그리드 (4단계, 은은하게)
+  for (let v = 0; v <= maxCnt; v += 4) {
+    const y = H - PAD_B - (v / maxCnt) * (H - PAD_B - PAD_T);
+    const line = document.createElementNS(ns, 'line');
+    line.setAttribute('x1', PAD_L); line.setAttribute('x2', W - 4);
+    line.setAttribute('y1', y); line.setAttribute('y2', y);
+    line.setAttribute('stroke', 'rgba(255,255,255,0.08)');
+    chart.appendChild(line);
+    const t = document.createElementNS(ns, 'text');
+    t.setAttribute('x', PAD_L - 6); t.setAttribute('y', y + 3);
+    t.setAttribute('text-anchor', 'end');
+    t.setAttribute('font-size', '9');
+    t.setAttribute('fill', '#8f92a8');
+    t.textContent = v;
+    chart.appendChild(t);
+  }
+  for (let n = 1; n <= 45; n++) {
+    const cnt = COUNTS[n - 1];
+    const bh = (cnt / maxCnt) * (H - PAD_B - PAD_T);
+    const x = PAD_L + (n - 1) * bw + 1.5;
+    const g = document.createElementNS(ns, 'g');
+    g.className.baseVal = 'bar';
+    g.dataset.n = n;
+    const rect = document.createElementNS(ns, 'rect');
+    rect.setAttribute('class', 'data');
+    rect.setAttribute('x', x);
+    rect.setAttribute('y', H - PAD_B - bh);
+    rect.setAttribute('width', bw - 3);
+    rect.setAttribute('height', bh);
+    rect.setAttribute('rx', 2.5);
+    rect.setAttribute('fill', COLOR_HEX[colorClass(n)]);
+    g.appendChild(rect);
+    // 호버 히트영역 (막대보다 크게)
+    const hit = document.createElementNS(ns, 'rect');
+    hit.setAttribute('x', PAD_L + (n - 1) * bw);
+    hit.setAttribute('y', PAD_T);
+    hit.setAttribute('width', bw);
+    hit.setAttribute('height', H - PAD_B - PAD_T);
+    hit.setAttribute('fill', 'transparent');
+    g.appendChild(hit);
+    // x 라벨: 1과 5의 배수만
+    if (n === 1 || n % 5 === 0) {
+      const t = document.createElementNS(ns, 'text');
+      t.setAttribute('x', x + (bw - 3) / 2);
+      t.setAttribute('y', H - PAD_B + 12);
+      t.setAttribute('text-anchor', 'middle');
+      t.setAttribute('font-size', '9');
+      t.setAttribute('fill', '#8f92a8');
+      t.textContent = n;
+      chart.appendChild(t);
+    }
+    g.addEventListener('mousemove', e => {
+      tooltip.style.display = 'block';
+      tooltip.innerHTML = `<b>${n}번</b> · 최근 52회 중 ${cnt}회`;
+      tooltip.style.left = (e.clientX + 12) + 'px';
+      tooltip.style.top = (e.clientY - 30) + 'px';
+    });
+    g.addEventListener('mouseleave', () => { tooltip.style.display = 'none'; });
+    chart.appendChild(g);
+    barEls[n] = g;
+  }
+})();
+
+function highlightChart(picked) {
+  const set = new Set(picked);
+  for (let n = 1; n <= 45; n++) {
+    barEls[n].classList.toggle('picked', set.has(n));
+    barEls[n].classList.toggle('dim', !set.has(n));
+  }
+}
+
+// ── 추첨 ──
+async function draw() {
+  btn.disabled = true;
+  bonusLabelEl.textContent = '';
+  const alpha = parseFloat(alphaInput.value);
+
+  const picked = new Set();
+  while (picked.size < 6) picked.add(weightedPick(picked, alpha));
+  const main = [...picked].sort((a, b) => a - b);
+  const bonus = weightedPick(picked, alpha);
+
+  ballsEl.innerHTML = '';
+  main.forEach((n, i) => {
+    const b = document.createElement('div');
+    b.className = 'ball ' + colorClass(n);
+    b.textContent = n;
+    b.style.animationDelay = (i * 0.12) + 's';
+    const c = document.createElement('span');
+    c.className = 'cnt';
+    c.textContent = COUNTS[n - 1] + '회';
+    b.appendChild(c);
+    ballsEl.appendChild(b);
+  });
+
+  await new Promise(r => setTimeout(r, 6 * 120 + 250));
+
+  const plus = document.createElement('div');
+  plus.className = 'plus';
+  plus.textContent = '+';
+  ballsEl.appendChild(plus);
+  const bEl = document.createElement('div');
+  bEl.className = 'ball bonus ' + colorClass(bonus);
+  bEl.textContent = bonus;
+  const c = document.createElement('span');
+  c.className = 'cnt';
+  c.textContent = COUNTS[bonus - 1] + '회';
+  bEl.appendChild(c);
+  ballsEl.appendChild(bEl);
+  bonusLabelEl.textContent = '보너스 번호';
+
+  highlightChart([...main, bonus]);
+  btn.disabled = false;
+}
+
+btn.addEventListener('click', draw);
+</script>
+</body>
+</html>
