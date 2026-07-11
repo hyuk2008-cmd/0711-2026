@@ -1,0 +1,483 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<!-- Google tag (gtag.js) -->
+<script async src="https://www.googletagmanager.com/gtag/js?id=G-G2SCTE5NL1"></script>
+<script>
+  window.dataLayer = window.dataLayer || [];
+  function gtag(){dataLayer.push(arguments);}
+  gtag('js', new Date());
+
+  gtag('config', 'G-G2SCTE5NL1');
+</script>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>핫넘버 로또 추첨기</title>
+<style>
+  * { box-sizing: border-box; }
+  body {
+    margin: 0;
+    min-height: 100vh;
+    display: flex;
+    justify-content: center;
+    background: radial-gradient(circle at 50% 0%, #33272d, #1c1418);
+    font-family: "Segoe UI", "Malgun Gothic", sans-serif;
+    color: #f7f2f4;
+    padding: 32px 16px;
+  }
+  .container { width: 100%; max-width: 720px; text-align: center; }
+  h1 { margin: 0 0 6px; font-size: 26px; }
+  h1 span { color: #ff9f6e; }
+  .meta { color: #c4b6bc; font-size: 13px; margin: 0 0 4px; }
+  .meta b { color: #f3e8ec; }
+
+  /* 기간 선택 */
+  .window-row {
+    display: inline-flex;
+    background: rgba(255,255,255,0.06);
+    border: 1px solid rgba(255,255,255,0.12);
+    border-radius: 999px;
+    padding: 4px;
+    margin: 18px 0 6px;
+    gap: 4px;
+  }
+  .window-row button {
+    background: transparent;
+    border: none;
+    color: #c4b6bc;
+    padding: 8px 18px;
+    border-radius: 999px;
+    font-size: 14px;
+    cursor: pointer;
+    font-family: inherit;
+  }
+  .window-row button.on {
+    background: #ff9f6e;
+    color: #2b1608;
+    font-weight: bold;
+  }
+  .window-note { font-size: 12px; color: #a89aa0; margin: 0 0 18px; }
+  .window-note b { color: #ff9f6e; }
+
+  .hot-row {
+    display: flex;
+    justify-content: center;
+    align-items: center;
+    gap: 8px;
+    margin: 0 0 22px;
+    flex-wrap: wrap;
+  }
+  .hot-row .label { font-size: 13px; color: #c4b6bc; }
+  .chip-wrap { position: relative; padding-bottom: 14px; display: inline-block; }
+  .chip {
+    width: 34px; height: 34px;
+    border-radius: 50%;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    font-weight: bold;
+    font-size: 14px;
+    color: #1c1418;
+    box-shadow: inset 0 -3px 5px rgba(0,0,0,0.25);
+  }
+  .chip-wrap small {
+    position: absolute;
+    bottom: -4px; left: 50%;
+    transform: translateX(-50%);
+    font-size: 10px;
+    color: #a89aa0;
+    white-space: nowrap;
+  }
+
+  .balls {
+    display: flex; flex-wrap: wrap;
+    justify-content: center;
+    gap: 12px;
+    min-height: 80px;
+    align-items: center;
+    margin-bottom: 24px;
+  }
+  .plus { font-size: 24px; color: #c4b6bc; font-weight: bold; }
+  .ball {
+    width: 60px; height: 60px;
+    border-radius: 50%;
+    display: flex; align-items: center; justify-content: center;
+    font-size: 23px; font-weight: bold;
+    color: #1c1418;
+    box-shadow: inset 0 -6px 10px rgba(0,0,0,0.25), 0 6px 14px rgba(0,0,0,0.35);
+    opacity: 0;
+    transform: scale(0.2) rotate(-30deg);
+    animation: pop 0.5s cubic-bezier(.34,1.56,.64,1) forwards;
+    position: relative;
+  }
+  .ball .cnt {
+    position: absolute; bottom: -18px;
+    font-size: 11px; color: #a89aa0; font-weight: normal;
+  }
+  .ball.bonus { outline: 3px dashed rgba(255,255,255,0.5); outline-offset: 3px; }
+  @keyframes pop { to { opacity: 1; transform: scale(1) rotate(0); } }
+  @media (prefers-reduced-motion: reduce) { .ball { animation-duration: 0.01s; } }
+
+  .c1 { background: #fbc400; }
+  .c2 { background: #69c8f2; }
+  .c3 { background: #ff7272; }
+  .c4 { background: #aaaaaa; }
+  .c5 { background: #b0d840; }
+
+  .bonus-label { font-size: 12px; color: #c4b6bc; height: 16px; margin-bottom: 16px; }
+
+  .mode-row {
+    display: flex;
+    justify-content: center;
+    gap: 8px;
+    margin-bottom: 16px;
+    flex-wrap: wrap;
+  }
+  .mode-row button {
+    background: rgba(255,255,255,0.06);
+    border: 1px solid rgba(255,255,255,0.14);
+    color: #e9dee3;
+    padding: 9px 16px;
+    border-radius: 10px;
+    font-size: 13px;
+    cursor: pointer;
+    font-family: inherit;
+  }
+  .mode-row button.on {
+    border-color: #ff9f6e;
+    color: #ff9f6e;
+    font-weight: bold;
+  }
+  .draw-btn {
+    background: linear-gradient(135deg, #ff9f6e, #ff6e6e);
+    color: #2b1608;
+    border: none;
+    padding: 14px 40px;
+    font-size: 17px;
+    font-weight: bold;
+    border-radius: 999px;
+    cursor: pointer;
+    box-shadow: 0 8px 20px rgba(255,110,110,0.3);
+    transition: transform 0.15s;
+    font-family: inherit;
+    margin-bottom: 32px;
+  }
+  .draw-btn:hover:not(:disabled) { transform: translateY(-2px); }
+  .draw-btn:disabled { opacity: 0.6; cursor: not-allowed; }
+
+  .card {
+    background: rgba(255,255,255,0.05);
+    border: 1px solid rgba(255,255,255,0.1);
+    border-radius: 16px;
+    padding: 20px 16px;
+    text-align: left;
+    margin-bottom: 20px;
+  }
+  .card h2 { font-size: 15px; margin: 0 0 2px; font-weight: 600; }
+  .card .sub { font-size: 12px; color: #a89aa0; margin: 0 0 12px; }
+  #chart { display: block; width: 100%; height: auto; }
+  .bar rect.data { transition: opacity 0.15s, height 0.3s, y 0.3s; }
+  .bar.dim rect.data { opacity: 0.25; }
+  .bar.picked rect.data { stroke: #fff; stroke-width: 1.5; }
+  .tooltip {
+    position: fixed;
+    background: #191218;
+    border: 1px solid rgba(255,255,255,0.2);
+    border-radius: 8px;
+    padding: 6px 10px;
+    font-size: 12px;
+    pointer-events: none;
+    display: none;
+    z-index: 10;
+    white-space: nowrap;
+  }
+  .tooltip b { color: #ff9f6e; }
+
+  .region-list { margin: 0; padding: 0 0 0 2px; list-style: none; font-size: 13px; line-height: 1.9; color: #e9dee3; }
+  .region-list b { color: #ff9f6e; }
+  .honest {
+    margin-top: 10px;
+    font-size: 12px;
+    color: #a89aa0;
+    line-height: 1.6;
+    border-top: 1px solid rgba(255,255,255,0.08);
+    padding-top: 10px;
+  }
+  .disclaimer { margin-top: 8px; font-size: 12px; color: #a89aa0; line-height: 1.6; }
+</style>
+</head>
+<body>
+  <div class="container">
+    <h1>🔥 핫넘버 <span>로또 추첨기</span></h1>
+    <p class="meta">동행복권 실제 당첨번호 최근 3년치(1076회 2023-07-15 ~ <b>1231회</b> 2026-07-04) 분석</p>
+    <p class="meta">최근 자주 당첨된 번호일수록 강하게 우대해서 뽑습니다</p>
+
+    <div class="window-row" id="windowRow">
+      <button data-w="52">최근 1년</button>
+      <button data-w="104" class="on">최근 2년 ★기본</button>
+      <button data-w="156">최근 3년</button>
+    </div>
+    <p class="window-note" id="windowNote"></p>
+
+    <div class="hot-row" id="hotRow"></div>
+
+    <div class="balls" id="balls"></div>
+    <div class="bonus-label" id="bonusLabel"></div>
+
+    <div class="mode-row">
+      <button data-mode="top" class="on">핫넘버 TOP 15에서만 추첨</button>
+      <button data-mode="all">전체 45개 빈도 가중 추첨</button>
+    </div>
+    <button class="draw-btn" id="drawBtn">번호 추첨하기</button>
+
+    <div class="card">
+      <h2>번호별 출현 횟수</h2>
+      <p class="sub" id="chartSub"></p>
+      <div style="overflow-x:auto;"><svg id="chart"></svg></div>
+    </div>
+
+    <div class="card">
+      <h2>🏆 1·2등 최다 배출 지역 참고</h2>
+      <p class="sub">2026년 1~5월 1등 배출 판매점 수 기준 (언론 보도 집계)</p>
+      <ul class="region-list">
+        <li>1위 <b>경기</b> 85곳 · 2위 <b>서울</b> 51곳 · 3위 <b>경남</b> 20곳 · 4위 <b>부산</b> 19곳 · 5위 <b>인천</b> 18곳</li>
+        <li>대표 명당: 서울 노원구 <b>스파</b>(누적 1등 약 50회), 경기 용인 <b>로또휴게소</b>, 송파·영등포 일대 다수</li>
+      </ul>
+      <p class="honest">
+        ℹ️ 솔직한 안내: 당첨 번호는 전국 공통으로 추첨되기 때문에 "특정 지역에서 잘 나온 번호"라는 것은
+        존재하지 않습니다. 지역 차이는 인구와 판매량 차이일 뿐, 어느 판매점에서 사든 당첨 확률은 같습니다.
+        위 정보는 명당 방문 재미용 참고로만 봐주세요.
+      </p>
+    </div>
+
+    <p class="disclaimer">
+      ⚠️ 로또는 매 회차 독립적인 무작위 추첨입니다. 과거 빈도가 미래 당첨을 보장하지 않으며 재미로만 이용해 주세요.
+    </p>
+  </div>
+  <div class="tooltip" id="tooltip"></div>
+
+<script>
+// ── 실제 데이터: 동행복권 1076~1231회 당첨번호 집계 (index = 번호-1) ──
+const DATA = {
+  52:  { label: '최근 1년 (1180~1231회, 52회 추첨)',
+         counts: [9,5,8,8,5,7,4,8,8,6,3,6,9,5,9,10,7,6,7,6,4,6,8,7,7,7,12,12,8,7,10,6,7,4,6,7,8,8,6,6,9,6,2,6,7] },
+  104: { label: '최근 2년 (1128~1231회, 104회 추첨)',
+         counts: [14,11,18,12,12,16,16,16,17,11,12,14,17,10,18,18,13,11,16,12,13,10,11,14,13,13,23,22,15,14,15,11,14,12,14,12,16,18,14,11,12,13,6,12,12] },
+  156: { label: '최근 3년 (1076~1231회, 156회 추첨)',
+         counts: [19,12,27,19,13,25,26,21,22,17,19,22,28,19,23,28,19,16,24,18,22,16,16,21,16,21,25,26,21,27,24,16,24,21,20,20,25,28,17,23,16,19,14,22,19] },
+};
+const NOTES = {
+  52: '표본이 작아(번호당 평균 6.9회) 우연 변동이 큽니다 — 참고용',
+  104: '★ 추천 기준: 표본(번호당 평균 13.9회)과 최근성의 균형이 가장 좋습니다',
+  156: '표본은 크지만 3년 전 데이터까지 섞여 "최근" 의미가 옅어집니다',
+};
+
+let windowSize = 104;
+let mode = 'top';
+
+const ballsEl = document.getElementById('balls');
+const bonusLabelEl = document.getElementById('bonusLabel');
+const drawBtn = document.getElementById('drawBtn');
+const tooltip = document.getElementById('tooltip');
+const hotRow = document.getElementById('hotRow');
+const windowNote = document.getElementById('windowNote');
+const chartSub = document.getElementById('chartSub');
+
+function colorClass(n) {
+  if (n <= 10) return 'c1';
+  if (n <= 20) return 'c2';
+  if (n <= 30) return 'c3';
+  if (n <= 40) return 'c4';
+  return 'c5';
+}
+const COLOR_HEX = { c1:'#fbc400', c2:'#69c8f2', c3:'#ff7272', c4:'#aaaaaa', c5:'#b0d840' };
+
+function counts() { return DATA[windowSize].counts; }
+function topNumbers(k) {
+  return [...Array(45).keys()].map(i => i + 1)
+    .sort((a, b) => counts()[b - 1] - counts()[a - 1])
+    .slice(0, k);
+}
+
+// ── 핫넘버 칩 ──
+function renderHot() {
+  hotRow.innerHTML = '<span class="label">🔥 핫넘버 TOP 8</span>';
+  topNumbers(8).forEach(n => {
+    const wrap = document.createElement('span');
+    wrap.className = 'chip-wrap';
+    const chip = document.createElement('span');
+    chip.className = 'chip ' + colorClass(n);
+    chip.textContent = n;
+    const cnt = document.createElement('small');
+    cnt.textContent = counts()[n - 1] + '회';
+    wrap.appendChild(chip);
+    wrap.appendChild(cnt);
+    hotRow.appendChild(wrap);
+  });
+}
+
+// ── 추첨: 풀 안에서 weight = count^2 비복원 가중 추출 ──
+function weightedPick(pool, exclude) {
+  const c = counts();
+  const cand = pool.filter(n => !exclude.has(n));
+  let total = 0;
+  const w = cand.map(n => { const v = c[n - 1] * c[n - 1]; total += v; return v; });
+  let r = Math.random() * total;
+  for (let i = 0; i < cand.length; i++) {
+    r -= w[i];
+    if (r < 0) return cand[i];
+  }
+  return cand[cand.length - 1];
+}
+
+async function draw() {
+  drawBtn.disabled = true;
+  bonusLabelEl.textContent = '';
+  const pool = mode === 'top' ? topNumbers(15) : [...Array(45).keys()].map(i => i + 1);
+
+  const picked = new Set();
+  while (picked.size < 6) picked.add(weightedPick(pool, picked));
+  const main = [...picked].sort((a, b) => a - b);
+  const bonus = weightedPick(pool, picked);
+
+  ballsEl.innerHTML = '';
+  main.forEach((n, i) => {
+    const b = document.createElement('div');
+    b.className = 'ball ' + colorClass(n);
+    b.textContent = n;
+    b.style.animationDelay = (i * 0.12) + 's';
+    const c = document.createElement('span');
+    c.className = 'cnt';
+    c.textContent = counts()[n - 1] + '회';
+    b.appendChild(c);
+    ballsEl.appendChild(b);
+  });
+  await new Promise(r => setTimeout(r, 6 * 120 + 250));
+  const plus = document.createElement('div');
+  plus.className = 'plus';
+  plus.textContent = '+';
+  ballsEl.appendChild(plus);
+  const bEl = document.createElement('div');
+  bEl.className = 'ball bonus ' + colorClass(bonus);
+  bEl.textContent = bonus;
+  const c = document.createElement('span');
+  c.className = 'cnt';
+  c.textContent = counts()[bonus - 1] + '회';
+  bEl.appendChild(c);
+  ballsEl.appendChild(bEl);
+  bonusLabelEl.textContent = '보너스 번호';
+
+  highlightChart([...main, bonus]);
+  drawBtn.disabled = false;
+}
+
+// ── 차트 ──
+const W = 660, H = 180, PAD_L = 26, PAD_B = 22, PAD_T = 14;
+const chart = document.getElementById('chart');
+chart.setAttribute('viewBox', `0 0 ${W} ${H}`);
+const bw = (W - PAD_L - 6) / 45;
+let barEls = [];
+
+function renderChart() {
+  const ns = 'http://www.w3.org/2000/svg';
+  chart.innerHTML = '';
+  barEls = [];
+  const c = counts();
+  const maxCnt = Math.max(...c);
+  const step = maxCnt > 16 ? 8 : 4;
+  for (let v = 0; v <= maxCnt; v += step) {
+    const y = H - PAD_B - (v / maxCnt) * (H - PAD_B - PAD_T);
+    const line = document.createElementNS(ns, 'line');
+    line.setAttribute('x1', PAD_L); line.setAttribute('x2', W - 4);
+    line.setAttribute('y1', y); line.setAttribute('y2', y);
+    line.setAttribute('stroke', 'rgba(255,255,255,0.08)');
+    chart.appendChild(line);
+    const t = document.createElementNS(ns, 'text');
+    t.setAttribute('x', PAD_L - 6); t.setAttribute('y', y + 3);
+    t.setAttribute('text-anchor', 'end');
+    t.setAttribute('font-size', '9');
+    t.setAttribute('fill', '#a89aa0');
+    t.textContent = v;
+    chart.appendChild(t);
+  }
+  for (let n = 1; n <= 45; n++) {
+    const cnt = c[n - 1];
+    const bh = (cnt / maxCnt) * (H - PAD_B - PAD_T);
+    const x = PAD_L + (n - 1) * bw + 1.5;
+    const g = document.createElementNS(ns, 'g');
+    g.className.baseVal = 'bar';
+    const rect = document.createElementNS(ns, 'rect');
+    rect.setAttribute('class', 'data');
+    rect.setAttribute('x', x);
+    rect.setAttribute('y', H - PAD_B - bh);
+    rect.setAttribute('width', bw - 3);
+    rect.setAttribute('height', bh);
+    rect.setAttribute('rx', 2.5);
+    rect.setAttribute('fill', COLOR_HEX[colorClass(n)]);
+    g.appendChild(rect);
+    const hit = document.createElementNS(ns, 'rect');
+    hit.setAttribute('x', PAD_L + (n - 1) * bw);
+    hit.setAttribute('y', PAD_T);
+    hit.setAttribute('width', bw);
+    hit.setAttribute('height', H - PAD_B - PAD_T);
+    hit.setAttribute('fill', 'transparent');
+    g.appendChild(hit);
+    if (n === 1 || n % 5 === 0) {
+      const t = document.createElementNS(ns, 'text');
+      t.setAttribute('x', x + (bw - 3) / 2);
+      t.setAttribute('y', H - PAD_B + 12);
+      t.setAttribute('text-anchor', 'middle');
+      t.setAttribute('font-size', '9');
+      t.setAttribute('fill', '#a89aa0');
+      t.textContent = n;
+      chart.appendChild(t);
+    }
+    g.addEventListener('mousemove', e => {
+      tooltip.style.display = 'block';
+      tooltip.innerHTML = `<b>${n}번</b> · ${cnt}회 출현`;
+      tooltip.style.left = (e.clientX + 12) + 'px';
+      tooltip.style.top = (e.clientY - 30) + 'px';
+    });
+    g.addEventListener('mouseleave', () => { tooltip.style.display = 'none'; });
+    chart.appendChild(g);
+    barEls[n] = g;
+  }
+}
+
+function highlightChart(picked) {
+  const set = new Set(picked);
+  for (let n = 1; n <= 45; n++) {
+    barEls[n].classList.toggle('picked', set.has(n));
+    barEls[n].classList.toggle('dim', !set.has(n));
+  }
+}
+
+// ── 기간/모드 전환 ──
+function refresh() {
+  renderHot();
+  renderChart();
+  windowNote.innerHTML = NOTES[windowSize];
+  chartSub.textContent = DATA[windowSize].label + ' · 막대에 마우스를 올리면 횟수 표시';
+  ballsEl.innerHTML = '';
+  bonusLabelEl.textContent = '';
+}
+
+document.getElementById('windowRow').addEventListener('click', e => {
+  const b = e.target.closest('button');
+  if (!b) return;
+  windowSize = Number(b.dataset.w);
+  document.querySelectorAll('#windowRow button').forEach(x => x.classList.toggle('on', x === b));
+  refresh();
+});
+document.querySelector('.mode-row').addEventListener('click', e => {
+  const b = e.target.closest('button');
+  if (!b) return;
+  mode = b.dataset.mode;
+  document.querySelectorAll('.mode-row button').forEach(x => x.classList.toggle('on', x === b));
+});
+drawBtn.addEventListener('click', draw);
+
+refresh();
+</script>
+</body>
+</html>
