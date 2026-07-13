@@ -334,6 +334,7 @@
       <button data-w="52">최근 1년</button>
       <button data-w="104" class="on">최근 2년 ★기본</button>
       <button data-w="156">최근 3년</button>
+      <button data-w="0">🎲 그냥 랜덤</button>
     </div>
     <p class="window-note" id="windowNote"></p>
 
@@ -366,7 +367,7 @@
       <div id="qrResult"></div>
     </div>
 
-    <div class="card">
+    <div class="card" id="chartCard">
       <h2>번호별 출현 횟수</h2>
       <p class="sub" id="chartSub"></p>
       <div style="overflow-x:auto;"><svg id="chart"></svg></div>
@@ -406,6 +407,7 @@ const NOTES = {
   52: '표본이 작아(번호당 평균 6.9회) 우연 변동이 큽니다 — 참고용',
   104: '★ 추천 기준: 표본(번호당 평균 13.9회)과 최근성의 균형이 가장 좋습니다',
   156: '표본은 크지만 3년 전 데이터까지 섞여 "최근" 의미가 옅어집니다',
+  0: '🎲 통계를 전혀 반영하지 않고 1~45에서 완전 무작위로 뽑습니다 (실제 추첨과 동일)',
 };
 
 let windowSize = 104;
@@ -428,7 +430,8 @@ function colorClass(n) {
 }
 const COLOR_HEX = { c1:'#fbc400', c2:'#69c8f2', c3:'#ff7272', c4:'#aaaaaa', c5:'#b0d840' };
 
-function counts() { return DATA[windowSize].counts; }
+const isRandom = () => windowSize === 0;
+function counts() { return DATA[isRandom() ? 104 : windowSize].counts; }
 function topNumbers(k) {
   return [...Array(45).keys()].map(i => i + 1)
     .sort((a, b) => counts()[b - 1] - counts()[a - 1])
@@ -457,7 +460,7 @@ function weightedPick(pool, exclude) {
   const c = counts();
   const cand = pool.filter(n => !exclude.has(n));
   let total = 0;
-  const w = cand.map(n => { const v = c[n - 1] * c[n - 1]; total += v; return v; });
+  const w = cand.map(n => { const v = isRandom() ? 1 : c[n - 1] * c[n - 1]; total += v; return v; });
   let r = Math.random() * total;
   for (let i = 0; i < cand.length; i++) {
     r -= w[i];
@@ -469,7 +472,7 @@ function weightedPick(pool, exclude) {
 async function draw() {
   drawBtn.disabled = true;
   bonusLabelEl.textContent = '';
-  const pool = mode === 'top' ? topNumbers(15) : [...Array(45).keys()].map(i => i + 1);
+  const pool = (!isRandom() && mode === 'top') ? topNumbers(15) : [...Array(45).keys()].map(i => i + 1);
 
   const picked = new Set();
   while (picked.size < 6) picked.add(weightedPick(pool, picked));
@@ -482,10 +485,12 @@ async function draw() {
     b.className = 'ball ' + colorClass(n);
     b.textContent = n;
     b.style.animationDelay = (i * 0.12) + 's';
-    const c = document.createElement('span');
-    c.className = 'cnt';
-    c.textContent = counts()[n - 1] + '회';
-    b.appendChild(c);
+    if (!isRandom()) {
+      const c = document.createElement('span');
+      c.className = 'cnt';
+      c.textContent = counts()[n - 1] + '회';
+      b.appendChild(c);
+    }
     ballsEl.appendChild(b);
   });
   await new Promise(r => setTimeout(r, 6 * 120 + 250));
@@ -496,14 +501,16 @@ async function draw() {
   const bEl = document.createElement('div');
   bEl.className = 'ball bonus ' + colorClass(bonus);
   bEl.textContent = bonus;
-  const c = document.createElement('span');
-  c.className = 'cnt';
-  c.textContent = counts()[bonus - 1] + '회';
-  bEl.appendChild(c);
+  if (!isRandom()) {
+    const c = document.createElement('span');
+    c.className = 'cnt';
+    c.textContent = counts()[bonus - 1] + '회';
+    bEl.appendChild(c);
+  }
   ballsEl.appendChild(bEl);
   bonusLabelEl.textContent = '보너스 번호';
 
-  highlightChart([...main, bonus]);
+  if (!isRandom()) highlightChart([...main, bonus]);
   drawBtn.disabled = false;
 }
 
@@ -590,12 +597,18 @@ function highlightChart(picked) {
 
 // ── 기간/모드 전환 ──
 function refresh() {
-  renderHot();
-  renderChart();
+  const rnd = isRandom();
+  hotRow.style.display = rnd ? 'none' : 'flex';
+  document.querySelector('.mode-row').style.display = rnd ? 'none' : 'flex';
+  document.getElementById('chartCard').style.display = rnd ? 'none' : 'block';
   windowNote.innerHTML = NOTES[windowSize];
-  chartSub.textContent = DATA[windowSize].label + ' · 막대에 마우스를 올리면 횟수 표시';
   ballsEl.innerHTML = '';
   bonusLabelEl.textContent = '';
+  if (!rnd) {
+    renderHot();
+    renderChart();
+    chartSub.textContent = DATA[windowSize].label + ' · 막대에 마우스를 올리면 횟수 표시';
+  }
 }
 
 document.getElementById('windowRow').addEventListener('click', e => {
