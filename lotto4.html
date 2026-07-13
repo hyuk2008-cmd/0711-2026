@@ -12,7 +12,8 @@
 </script>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>핫넘버 로또 추첨기</title>
+<title>핫넘버 로또 추첨기 · QR 당첨 확인</title>
+<script src="js/jsqr.min.js"></script>
 <style>
   * { box-sizing: border-box; }
   body {
@@ -193,6 +194,123 @@
   }
   .tooltip b { color: #ff9f6e; }
 
+  /* QR 당첨 확인 */
+  .qr-btn {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 6px;
+    width: 100%;
+    background: linear-gradient(135deg, #ff9f6e, #ff6e6e);
+    color: #2b1608;
+    border: none;
+    padding: 14px 20px;
+    font-size: 15px;
+    font-weight: bold;
+    border-radius: 12px;
+    cursor: pointer;
+    font-family: inherit;
+    margin-bottom: 8px;
+  }
+  .qr-btn.ghost {
+    background: rgba(255,255,255,0.07);
+    color: #f7f2f4;
+    border: 1px solid rgba(255,255,255,0.2);
+    font-weight: normal;
+  }
+  input[type=file] { display: none; }
+  #videoBox {
+    display: none;
+    position: relative;
+    margin: 0 0 10px;
+    border-radius: 14px;
+    overflow: hidden;
+    border: 1px solid rgba(255,255,255,0.2);
+  }
+  #video { width: 100%; display: block; }
+  #videoBox .guide { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; pointer-events: none; }
+  #videoBox .guide div {
+    width: 60%;
+    aspect-ratio: 1;
+    border: 3px solid rgba(255,159,110,0.9);
+    border-radius: 14px;
+    box-shadow: 0 0 0 2000px rgba(0,0,0,0.35);
+  }
+  .qr-status { font-size: 13px; color: #c4b6bc; min-height: 18px; margin: 4px 0 10px; text-align: center; }
+  .manual { display: flex; gap: 8px; margin: 4px 0 6px; }
+  .manual input {
+    flex: 1;
+    background: #191218;
+    border: 1px solid rgba(255,255,255,0.2);
+    border-radius: 10px;
+    color: #f7f2f4;
+    padding: 10px 12px;
+    font-size: 13px;
+    font-family: inherit;
+    min-width: 0;
+  }
+  .manual button {
+    background: rgba(255,255,255,0.1);
+    border: 1px solid rgba(255,255,255,0.2);
+    color: #f7f2f4;
+    border-radius: 10px;
+    padding: 0 16px;
+    cursor: pointer;
+    font-family: inherit;
+  }
+  .draw-id {
+    text-align: center;
+    background: rgba(255,159,110,0.12);
+    border: 1px solid rgba(255,159,110,0.45);
+    border-radius: 12px;
+    padding: 10px 12px;
+    font-size: 14px;
+    margin: 12px 0;
+    line-height: 1.6;
+  }
+  .draw-id b { color: #ff9f6e; font-size: 16px; }
+  .win-row { display: flex; justify-content: center; gap: 6px; flex-wrap: wrap; align-items: center; }
+  .sball {
+    width: 34px; height: 34px;
+    border-radius: 50%;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    font-weight: bold;
+    font-size: 14px;
+    color: #1c1418;
+    box-shadow: inset 0 -3px 5px rgba(0,0,0,0.25);
+  }
+  .sball.miss { opacity: 0.28; }
+  .sball.bonusmark { outline: 2px dashed rgba(255,255,255,0.6); outline-offset: 2px; }
+  .game { display: flex; align-items: center; gap: 8px; padding: 10px 0; border-top: 1px solid rgba(255,255,255,0.08); }
+  .game .gballs { display: flex; gap: 5px; flex: 1; justify-content: center; flex-wrap: wrap; }
+  .rankbadge {
+    min-width: 64px;
+    text-align: center;
+    font-size: 13px;
+    font-weight: bold;
+    padding: 6px 8px;
+    border-radius: 999px;
+    background: rgba(255,255,255,0.08);
+    color: #a89aa0;
+  }
+  .rankbadge.hit { background: #ff9f6e; color: #2b1608; }
+  .big-result { font-size: 20px; font-weight: bold; text-align: center; margin: 6px 0 10px; }
+  .big-result.win { color: #ff9f6e; }
+  .error-box {
+    background: rgba(255,114,114,0.12);
+    border: 1px solid rgba(255,114,114,0.4);
+    color: #ffc9c9;
+    border-radius: 12px;
+    padding: 12px 14px;
+    font-size: 13px;
+    line-height: 1.7;
+    margin: 10px 0;
+    text-align: left;
+  }
+  .official { display: block; text-align: center; font-size: 13px; color: #69c8f2; margin-top: 10px; word-break: break-all; }
+
   .region-list { margin: 0; padding: 0 0 0 2px; list-style: none; font-size: 13px; line-height: 1.9; color: #e9dee3; }
   .region-list b { color: #ff9f6e; }
   .honest {
@@ -229,9 +347,24 @@
       <button data-mode="all">전체 45개 빈도 가중 추첨</button>
     </div>
     <button class="draw-btn" id="drawBtn">번호 추첨하기</button>
-    <p style="margin:-16px 0 32px;">
-      <a href="qr.html" style="color:#ff9f6e;font-size:14px;text-decoration:none;border:1px solid rgba(255,159,110,0.5);border-radius:999px;padding:9px 18px;display:inline-block;">📷 산 로또 QR 찍고 당첨 확인하기</a>
-    </p>
+
+    <div class="card" id="qrSection">
+      <h2 style="text-align:center;">📷 산 로또 QR 찍고 당첨 확인</h2>
+      <p class="sub" style="text-align:center;">매주 토요일 오후 8시 35분 추첨 · 용지 하단 QR코드를 스캔하면<br>몇 회차(며칠 추첨분) 용지인지 자동 판별해서 그 회차 결과와 대조합니다</p>
+      <button class="qr-btn" id="camBtn">📸 카메라로 QR 스캔</button>
+      <label class="qr-btn ghost" for="fileInput">🖼️ QR 사진 찍어서 확인 (카메라가 안 될 때)</label>
+      <input type="file" id="fileInput" accept="image/*" capture="environment">
+      <div id="videoBox">
+        <video id="video" playsinline muted></video>
+        <div class="guide"><div></div></div>
+      </div>
+      <p class="qr-status" id="qrStatus"></p>
+      <div class="manual">
+        <input type="text" id="manualUrl" placeholder="QR 링크(http://m.dhlottery.co.kr/?v=...) 붙여넣기도 가능">
+        <button id="manualBtn">확인</button>
+      </div>
+      <div id="qrResult"></div>
+    </div>
 
     <div class="card">
       <h2>번호별 출현 횟수</h2>
@@ -481,6 +614,263 @@ document.querySelector('.mode-row').addEventListener('click', e => {
 drawBtn.addEventListener('click', draw);
 
 refresh();
+
+// ════════════════════════════════════════════════════════════
+// QR 당첨 확인 — 회차/날짜 이중 검증으로 잘못된 회차 대조를 차단
+// ════════════════════════════════════════════════════════════
+const video = document.getElementById('video');
+const videoBox = document.getElementById('videoBox');
+const camBtn = document.getElementById('camBtn');
+const qrStatus = document.getElementById('qrStatus');
+const qrResult = document.getElementById('qrResult');
+let stream = null;
+let scanning = false;
+
+function sBall(n, extra = '') {
+  const s = document.createElement('span');
+  s.className = 'sball ' + extra;
+  s.style.background = COLOR_HEX[colorClass(n)];
+  s.textContent = n;
+  return s;
+}
+
+// 회차 → 추첨일 계산 (1회 = 2002-12-07 토요일, 매주 +7일)
+function drawDateOf(drawNo) {
+  const d = new Date(Date.UTC(2002, 11, 7) + (drawNo - 1) * 7 * 86400000);
+  return d.toISOString().slice(0, 10);
+}
+function fmtKorean(iso) {
+  const [y, mo, da] = iso.split('-');
+  return `${y}년 ${Number(mo)}월 ${Number(da)}일 (토)`;
+}
+
+// 동행복권 QR 파싱: ?v=회차 + q/m/s 구분 게임(12자리 = 번호 6개)
+function parseQr(text) {
+  const m = text.match(/[?&]v=([0-9a-zA-Z]+)/);
+  if (!m) return null;
+  const tokens = m[1].split(/[^0-9]+/).filter(Boolean);
+  if (tokens.length < 2) return null;
+  const drawNo = parseInt(tokens[0], 10);
+  // 회차 유효성: 1회 이상, 오늘까지 발행 가능한 회차 + 5주 이내
+  const maxPlausible = Math.floor((Date.now() - Date.UTC(2002, 11, 7)) / (7 * 86400000)) + 6;
+  if (!Number.isInteger(drawNo) || drawNo < 1 || drawNo > maxPlausible) return null;
+  const games = [];
+  for (const t of tokens.slice(1)) {
+    if (t.length < 12) continue;
+    const nums = [];
+    for (let i = 0; i < 12; i += 2) nums.push(parseInt(t.slice(i, i + 2), 10));
+    if (nums.length === 6 && nums.every(n => n >= 1 && n <= 45) && new Set(nums).size === 6) {
+      games.push(nums);
+    }
+  }
+  if (games.length === 0) return null;
+  return { drawNo, games, url: text.startsWith('http') ? text : null };
+}
+
+function rankOf(nums, win, bonus) {
+  const hits = nums.filter(n => win.includes(n)).length;
+  if (hits === 6) return 1;
+  if (hits === 5 && nums.includes(bonus)) return 2;
+  if (hits === 5) return 3;
+  if (hits === 4) return 4;
+  if (hits === 3) return 5;
+  return 0;
+}
+const RANK_TEXT = { 1:'🎉 1등!!!', 2:'🎉 2등!', 3:'🎊 3등!', 4:'4등 (5만원)', 5:'5등 (5천원)', 0:'낙첨' };
+
+function showError(html, officialUrl) {
+  const box = document.createElement('div');
+  box.className = 'error-box';
+  box.innerHTML = html;
+  qrResult.appendChild(box);
+  if (officialUrl) addOfficialLink(officialUrl);
+}
+function addOfficialLink(url) {
+  const a = document.createElement('a');
+  a.className = 'official';
+  a.href = url;
+  a.target = '_blank';
+  a.rel = 'noopener';
+  a.textContent = '🔗 동행복권 공식 페이지에서 확인하기';
+  qrResult.appendChild(a);
+}
+
+async function checkTicket(parsed) {
+  qrResult.innerHTML = '';
+  const expectedDate = drawDateOf(parsed.drawNo);
+
+  // ① 용지의 회차와 추첨일을 먼저 명확히 표시
+  const idBox = document.createElement('div');
+  idBox.className = 'draw-id';
+  idBox.innerHTML = `이 용지는 <b>제${parsed.drawNo}회</b> 로또입니다<br>추첨일: <b>${fmtKorean(expectedDate)}</b> 오후 8시 35분<br><span style="font-size:12px;color:#a89aa0;">용지에 인쇄된 회차와 같은지 확인해 주세요</span>`;
+  qrResult.appendChild(idBox);
+
+  const drawDone = Date.now() >= Date.parse(expectedDate + 'T20:35:00+09:00');
+  if (!drawDone) {
+    showError(`이 용지는 <b>아직 추첨 전</b>입니다.<br>${fmtKorean(expectedDate)} 오후 8시 35분 추첨 후에 다시 스캔해 주세요.`, parsed.url);
+    return;
+  }
+
+  qrStatus.textContent = `${parsed.drawNo}회차 당첨번호를 조회하는 중…`;
+  let data = null;
+  try {
+    const r = await fetch(`https://smok95.github.io/lotto/results/${parsed.drawNo}.json`);
+    if (r.ok) data = await r.json();
+  } catch {}
+  qrStatus.textContent = '';
+
+  if (!data || !Array.isArray(data.numbers)) {
+    showError(`<b>${parsed.drawNo}회차</b> 결과가 아직 등록되지 않았습니다.<br>추첨 직후라면 반영까지 시간이 걸립니다(보통 일요일 오전 반영). 정확한 결과는 아래 공식 페이지에서 확인해 주세요.`, parsed.url);
+    return;
+  }
+
+  // ② 이중 검증: 조회된 데이터의 회차·추첨일이 QR 회차와 정확히 일치해야만 판정
+  const dataDate = String(data.date || '').slice(0, 10);
+  if (Number(data.draw_no) !== parsed.drawNo || dataDate !== expectedDate) {
+    showError(`⚠️ 데이터 검증에 실패해 판정을 중단했습니다.<br>(QR 회차: ${parsed.drawNo}회 / 조회 회차: ${data.draw_no}회 / 추첨일 대조: ${expectedDate} ↔ ${dataDate})<br>잘못된 회차와 비교하는 실수를 막기 위한 안전장치입니다. 아래 공식 페이지에서 확인해 주세요.`, parsed.url);
+    return;
+  }
+
+  const win = data.numbers, bonus = data.bonus_no;
+  const card = document.createElement('div');
+  card.style.cssText = 'border-top:1px solid rgba(255,255,255,0.1);padding-top:12px;margin-top:4px;';
+  const h = document.createElement('div');
+  h.style.cssText = 'text-align:center;font-size:14px;font-weight:600;margin-bottom:8px;';
+  h.textContent = `제${data.draw_no}회 당첨번호 (${dataDate} 추첨) ✓ 검증됨`;
+  card.appendChild(h);
+  const row = document.createElement('div');
+  row.className = 'win-row';
+  win.forEach(n => row.appendChild(sBall(n)));
+  const plus = document.createElement('span');
+  plus.className = 'plus';
+  plus.textContent = '+';
+  row.appendChild(plus);
+  row.appendChild(sBall(bonus, 'bonusmark'));
+  card.appendChild(row);
+
+  const ranks = parsed.games.map(g => rankOf(g, win, bonus));
+  let best = 0;
+  ranks.forEach(rk => { if (rk !== 0 && (best === 0 || rk < best)) best = rk; });
+  const big = document.createElement('div');
+  big.className = 'big-result' + (best !== 0 ? ' win' : '');
+  big.textContent = best !== 0 ? `축하합니다! ${RANK_TEXT[best]}` : '아쉽지만 낙첨입니다 😢 다음 기회에!';
+  card.appendChild(big);
+
+  parsed.games.forEach((g, i) => {
+    const rowEl = document.createElement('div');
+    rowEl.className = 'game';
+    const label = document.createElement('span');
+    label.style.cssText = 'font-size:12px;color:#a89aa0;';
+    label.textContent = String.fromCharCode(65 + i);
+    rowEl.appendChild(label);
+    const bs = document.createElement('div');
+    bs.className = 'gballs';
+    [...g].sort((a, b) => a - b).forEach(n => {
+      const isWin = win.includes(n);
+      const isBonus = n === bonus;
+      bs.appendChild(sBall(n, isWin ? '' : (isBonus ? 'bonusmark' : 'miss')));
+    });
+    rowEl.appendChild(bs);
+    const badge = document.createElement('span');
+    badge.className = 'rankbadge' + (ranks[i] !== 0 ? ' hit' : '');
+    badge.textContent = RANK_TEXT[ranks[i]];
+    rowEl.appendChild(badge);
+    card.appendChild(rowEl);
+  });
+  qrResult.appendChild(card);
+  if (parsed.url) addOfficialLink(parsed.url);
+}
+
+function handleDecoded(text) {
+  const parsed = parseQr(text);
+  if (!parsed) {
+    qrStatus.textContent = 'QR은 읽었지만 로또 용지 QR이 아닌 것 같습니다.';
+    return false;
+  }
+  stopCam();
+  checkTicket(parsed);
+  return true;
+}
+
+async function startCam() {
+  try {
+    stream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: 'environment' }, audio: false });
+  } catch {
+    qrStatus.textContent = '카메라를 열 수 없습니다. "QR 사진 찍어서 확인"을 이용해 주세요.';
+    return;
+  }
+  video.srcObject = stream;
+  await video.play();
+  videoBox.style.display = 'block';
+  camBtn.textContent = '⏹️ 스캔 중지';
+  qrStatus.textContent = 'QR코드를 주황 사각형 안에 맞춰주세요…';
+  scanning = true;
+
+  const canvas = document.createElement('canvas');
+  const ctx = canvas.getContext('2d', { willReadFrequently: true });
+  let detector = null;
+  if ('BarcodeDetector' in window) {
+    try { detector = new BarcodeDetector({ formats: ['qr_code'] }); } catch {}
+  }
+  async function tick() {
+    if (!scanning) return;
+    if (video.readyState >= 2) {
+      try {
+        if (detector) {
+          const codes = await detector.detect(video);
+          if (codes.length && handleDecoded(codes[0].rawValue)) return;
+        } else {
+          canvas.width = video.videoWidth;
+          canvas.height = video.videoHeight;
+          ctx.drawImage(video, 0, 0);
+          const img = ctx.getImageData(0, 0, canvas.width, canvas.height);
+          const code = jsQR(img.data, img.width, img.height);
+          if (code && code.data && handleDecoded(code.data)) return;
+        }
+      } catch {}
+    }
+    requestAnimationFrame(tick);
+  }
+  tick();
+}
+function stopCam() {
+  scanning = false;
+  if (stream) { stream.getTracks().forEach(t => t.stop()); stream = null; }
+  videoBox.style.display = 'none';
+  camBtn.textContent = '📸 카메라로 QR 스캔';
+}
+camBtn.addEventListener('click', () => { stream ? stopCam() : startCam(); });
+
+document.getElementById('fileInput').addEventListener('change', e => {
+  const file = e.target.files[0];
+  if (!file) return;
+  qrStatus.textContent = '사진에서 QR을 찾는 중…';
+  const img = new Image();
+  img.onload = () => {
+    const canvas = document.createElement('canvas');
+    const scale = Math.min(1, 1400 / Math.max(img.width, img.height));
+    canvas.width = img.width * scale;
+    canvas.height = img.height * scale;
+    const ctx = canvas.getContext('2d');
+    ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
+    const d = ctx.getImageData(0, 0, canvas.width, canvas.height);
+    const code = jsQR(d.data, d.width, d.height);
+    if (code && code.data) {
+      if (!handleDecoded(code.data)) qrStatus.textContent = '로또 QR이 아닙니다. 용지 하단 QR을 다시 찍어주세요.';
+    } else {
+      qrStatus.textContent = 'QR을 찾지 못했습니다. QR이 크고 선명하게 나오도록 다시 찍어주세요.';
+    }
+    URL.revokeObjectURL(img.src);
+  };
+  img.src = URL.createObjectURL(file);
+  e.target.value = '';
+});
+
+document.getElementById('manualBtn').addEventListener('click', () => {
+  const t = document.getElementById('manualUrl').value.trim();
+  if (!t) return;
+  if (!handleDecoded(t)) qrStatus.textContent = '로또 QR 링크 형식이 아닙니다.';
+});
 </script>
 </body>
 </html>
